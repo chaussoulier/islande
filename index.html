@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Islande 2026">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🇮🇸</text></svg>">
+<title>Islande Ring Road — Carte interactive · 7-14 août 2026</title>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js"></script>
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css" rel="stylesheet">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'DM Sans', sans-serif; background: #0f1923; color: #e8e8e8; overflow: hidden; }
+  #map { width: 100%; height: 100vh; height: 100dvh; }
+
+  /* HEADER */
+  .map-header {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+    background: linear-gradient(180deg, rgba(15,25,35,0.92) 0%, rgba(15,25,35,0.6) 70%, transparent 100%);
+    padding: 12px 16px 24px;
+    pointer-events: none;
+  }
+  .map-header h1 {
+    font-size: 18px; font-weight: 700; color: #fff;
+    pointer-events: auto;
+  }
+  .map-header h1 span { color: #4ecdc4; }
+  .map-header p { font-size: 11px; color: #aaa; margin-top: 2px; }
+
+  /* STYLE TOGGLE */
+  .style-toggle {
+    position: absolute; top: 10px; right: 10px; z-index: 10;
+    display: flex; gap: 3px; background: rgba(15,25,35,0.9);
+    border-radius: 8px; padding: 3px; border: 1px solid rgba(78,205,196,0.15);
+  }
+  .style-btn {
+    padding: 5px 10px; border: none; border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 500;
+    cursor: pointer; transition: all 0.2s;
+    background: transparent; color: #aaa;
+  }
+  .style-btn.active { background: #4ecdc4; color: #0f1923; }
+
+  /* FILTER TOGGLES */
+  .filter-bar {
+    position: absolute; top: 48px; right: 10px; z-index: 10;
+    display: flex; gap: 4px;
+  }
+  .filter-btn {
+    padding: 4px 10px; border: 1px solid rgba(78,205,196,0.2); border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 500;
+    cursor: pointer; transition: all 0.2s;
+    background: rgba(15,25,35,0.85); color: #aaa;
+  }
+  .filter-btn.active { border-color: #4ecdc4; color: #4ecdc4; }
+
+  /* DAY LEGEND */
+  .day-legend {
+    position: absolute; bottom: 12px; left: 10px; z-index: 10;
+    background: rgba(15,25,35,0.92); border-radius: 10px;
+    padding: 10px 12px; backdrop-filter: blur(8px);
+    border: 1px solid rgba(78,205,196,0.15);
+    max-height: 45vh; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .day-legend h3 { font-size: 11px; color: #4ecdc4; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; }
+  .legend-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 0; font-size: 12px; cursor: pointer;
+    opacity: 1; transition: opacity 0.2s;
+  }
+  .legend-item:hover { opacity: 0.7; }
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,0.3);
+  }
+  .legend-label { color: #e8e8e8; }
+  .legend-km { color: #888; font-size: 10px; margin-left: auto; }
+
+  /* TOTAL STATS */
+  .total-stats {
+    position: absolute; bottom: 12px; right: 10px; z-index: 10;
+    background: rgba(15,25,35,0.92); border-radius: 10px;
+    padding: 10px 14px; backdrop-filter: blur(8px);
+    border: 1px solid rgba(78,205,196,0.15);
+    text-align: center;
+  }
+  .total-stats .stat-val { font-size: 20px; font-weight: 700; color: #4ecdc4; }
+  .total-stats .stat-label { font-size: 10px; color: #888; }
+
+  /* POPUPS */
+  .mapboxgl-popup-content {
+    background: #1a2a3a !important; color: #e8e8e8 !important;
+    border-radius: 10px !important; padding: 12px 14px !important;
+    font-family: 'DM Sans', sans-serif !important;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5) !important;
+    border: 1px solid rgba(78,205,196,0.2) !important;
+    max-width: 300px !important; min-width: 220px !important;
+  }
+  .mapboxgl-popup-tip { border-top-color: #1a2a3a !important; }
+  .mapboxgl-popup-close-button { color: #888 !important; font-size: 20px !important; padding: 4px 8px !important; }
+  .popup-day { font-size: 10px; color: #4ecdc4; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .popup-name { font-size: 14px; font-weight: 700; margin: 3px 0 5px; color: #fff; }
+  .popup-desc { font-size: 12px; color: #bbb; line-height: 1.4; }
+  .popup-price { font-size: 11px; color: #ffd43b; margin-top: 5px; font-weight: 500; }
+  .popup-price.free { color: #69db7c; }
+  .popup-time { font-size: 11px; color: #ff8f00; margin-top: 4px; font-weight: 500; }
+  .popup-link { display: inline-block; margin-top: 6px; font-size: 11px; color: #4ecdc4; text-decoration: none; border-bottom: 1px dotted #4ecdc4; }
+  .popup-link:hover { color: #fff; }
+  .popup-eclipse { background: linear-gradient(135deg, #ff8f00, #ff6f00); color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; display: inline-block; margin-top: 4px; }
+  .popup-camping { background: rgba(69,219,124,0.15); border: 1px solid rgba(69,219,124,0.3); padding: 6px 8px; border-radius: 6px; margin-top: 6px; font-size: 11px; color: #69db7c; }
+  .popup-camping b { color: #fff; }
+
+  /* MARKERS */
+  .eclipse-marker {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: radial-gradient(circle, #ff8f00, #ff6f00);
+    border: 3px solid #fff; cursor: pointer;
+    box-shadow: 0 0 20px rgba(255,143,0,0.6);
+    animation: pulse-eclipse 2s infinite;
+  }
+  @keyframes pulse-eclipse {
+    0%, 100% { box-shadow: 0 0 16px rgba(255,143,0,0.4); }
+    50% { box-shadow: 0 0 32px rgba(255,143,0,0.8); }
+  }
+  .stop-marker {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 2.5px solid #fff; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    transition: transform 0.2s;
+  }
+  .stop-marker:hover { transform: scale(1.25); }
+  .camping-marker {
+    width: 22px; height: 22px; border-radius: 4px;
+    border: 2.5px solid #fff; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    background: #2d6a4f; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; transition: transform 0.2s;
+  }
+  .camping-marker:hover { transform: scale(1.25); }
+
+  /* OFFLINE BANNER */
+  .offline-banner {
+    display: none; position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+    z-index: 20; background: rgba(255,143,0,0.9); color: #fff;
+    padding: 6px 16px; border-radius: 8px; font-size: 12px; font-weight: 500;
+  }
+  body.offline .offline-banner { display: block; }
+
+  /* MOBILE */
+  @media (max-width: 600px) {
+    .map-header { padding: 8px 12px 20px; }
+    .map-header h1 { font-size: 15px; }
+    .day-legend { max-width: 55vw; padding: 8px 10px; bottom: 8px; left: 6px; }
+    .total-stats { bottom: 8px; right: 6px; padding: 8px 10px; }
+    .total-stats .stat-val { font-size: 16px; }
+    .style-toggle { top: 6px; right: 6px; }
+    .filter-bar { top: 42px; right: 6px; }
+    .mapboxgl-popup-content { max-width: 260px !important; min-width: 200px !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+<div class="offline-banner" id="offlineBanner">Mode hors-ligne — tuiles en cache uniquement</div>
+
+<div class="map-header">
+  <h1>Islande <span>Ring Road</span> · Août 2026</h1>
+  <p>8 jours · ~1 880 km · Jimny 4×4 tente de toit · Éclipse totale 12 août</p>
+</div>
+
+<div class="style-toggle">
+  <button class="style-btn active" data-style="outdoors-v12">Terrain</button>
+  <button class="style-btn" data-style="satellite-streets-v12">Satellite</button>
+  <button class="style-btn" data-style="dark-v11">Dark</button>
+</div>
+
+<div class="filter-bar">
+  <button class="filter-btn active" data-filter="spots" onclick="toggleFilter(this,'spots')">Spots</button>
+  <button class="filter-btn active" data-filter="campings" onclick="toggleFilter(this,'campings')">Campings</button>
+</div>
+
+<div class="day-legend" id="legend"></div>
+
+<div class="total-stats">
+  <div class="stat-val">1 880 km</div>
+  <div class="stat-label">Ring Road</div>
+  <div class="stat-val" style="margin-top:6px; color:#ff8f00; font-size:16px;">🌑 1m45</div>
+  <div class="stat-label">Éclipse · J6</div>
+</div>
+
+<script>
+mapboxgl.accessToken = 'pk.eyJ1IjoiY29jb2xvciIsImEiOiJjbXNlbWEyNW4wMjZzMndzOThqaDFiN2ZtIn0.nttdXyYwDXwvuJHu-m5RxA';
+
+const map = new mapboxgl.Map({
+  container: 'map',
+  style: 'mapbox://styles/mapbox/outdoors-v12',
+  center: [-18.5, 65.0],
+  zoom: 5.3,
+  pitch: 15,
+  bearing: 0
+});
+
+map.addControl(new mapboxgl.NavigationControl(), 'top-left');
+map.addControl(new mapboxgl.ScaleControl({ maxWidth: 120 }));
+map.addControl(new mapboxgl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-left');
+
+const DC = {
+  1: '#ff6b6b', 2: '#ffa94d', 3: '#ffd43b', 4: '#69db7c',
+  5: '#4ecdc4', 6: '#ff8f00', 7: '#a78bfa', 8: '#f472b6'
+};
+
+const DL = {
+  1: { name: 'J1 · Ven 7', sub: 'KEF → Höfn', km: '470 km' },
+  2: { name: 'J2 · Sam 8', sub: 'Höfn → Egilsstaðir', km: '250 km' },
+  3: { name: 'J3 · Dim 9', sub: 'Egilsstaðir → Mývatn', km: '290 km' },
+  4: { name: 'J4 · Lun 10', sub: 'Mývatn → Akureyri', km: '100 km' },
+  5: { name: 'J5 · Mar 11', sub: 'Akureyri → Grundarfjörður', km: '400 km' },
+  6: { name: 'J6 · Mer 12', sub: 'Snæfellsnes + Éclipse', km: '130 km' },
+  7: { name: 'J7 · Jeu 13', sub: 'Reykjavík → KEF', km: '250 km' },
+  8: { name: 'J8 · Ven 14', sub: 'Vol retour', km: '—' }
+};
+
+// ── STOPS ──
+const stops = [
+  // J1
+  { day:1, name:'Keflavík Airport (KEF)', desc:'Pickup Jimny 09:00 · Réf. 0EVR1A', time:'09:00', price:null, url:'https://keycarrental.is', coords:[-22.6056,63.985] },
+  { day:1, name:'Bónus Keflavík', desc:'Ravitaillement 3 jours + cartouche gaz EN 417 à la N1', time:'09:30', price:'Gratuit (courses)', url:'https://bonus.is', coords:[-22.5710,64.001] },
+  { day:1, name:'Fjaðrárgljúfur', desc:'Canyon de 100m de profondeur · Sentier panoramique 30 min', time:'13:30', price:'Gratuit · Parking gratuit', url:'https://www.south.is/en/moya/toy/index/place/fjadra-canyon', coords:[-18.1724,63.7713] },
+  { day:1, name:'Svartifoss · Skaftafell', desc:'Cascade aux colonnes de basalte noires · Rando 1h30 A/R', time:'15:00', price:'Parking 1 040 ISK (~7€) · App Parka', url:'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell', coords:[-16.9753,64.0274] },
+  { day:1, name:'Jökulsárlón + Diamond Beach', desc:'Lagon glaciaire — icebergs bleus · Diamond Beach en face', time:'17:30', price:'Parking 1 040 ISK (~7€) · -50% si Skaftafell le même jour', url:'https://icelagoon.is', coords:[-16.179,64.0784] },
+  { day:1, name:'Höfn', desc:'Village du homard · Arriver avant 20h', time:'19:30', price:null, url:null, coords:[-15.208,64.2539] },
+
+  // J2
+  { day:2, name:'Djúpivogur', desc:'Port pittoresque · Eggin í Gleðivík (34 œufs géants en granit)', time:'10:30', price:'Gratuit', url:'https://www.djupivogur.is', coords:[-14.2628,64.6517] },
+  { day:2, name:"Petra's Stone Collection", desc:'Collection minérale privée à Stöðvarfjörður · Mai-sept, 9h-17h', time:'12:00', price:'1 500 ISK (~10€)', url:'https://steinapetra.is/en/', coords:[-13.867,64.831] },
+  { day:2, name:'Musée français · Fáskrúðsfjörður', desc:'Hôpital français de 1903 · Histoire des pêcheurs bretons · Panneaux bilingues FR/IS', time:'13:30', price:'~1 500 ISK (~10€)', url:'https://www.fjardabyggd.is', coords:[-14.01,64.93] },
+  { day:2, name:'Egilsstaðir', desc:'Capitale de l\'Est · Bónus ravitaillement', time:'16:00', price:null, url:null, coords:[-14.3948,65.2534] },
+
+  // J3
+  { day:3, name:'Dettifoss', desc:'Cascade la plus puissante d\'Europe · 44m de haut, 100m de large', time:'10:00', price:'Gratuit · Parking gratuit', url:'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur/places/dettifoss', coords:[-16.3845,65.8147] },
+  { day:3, name:'Selfoss (nord)', desc:'Cascade en fer à cheval · 10 min à pied de Dettifoss', time:'10:30', price:'Gratuit', url:null, coords:[-16.389,65.809] },
+  { day:3, name:'Ásbyrgi', desc:'Canyon en fer à cheval de 3,5 km · Forêt de bouleaux · Tables pique-nique', time:'12:00', price:'Gratuit · Parking gratuit', url:'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur/places/asbyrgi', coords:[-16.508,66.017] },
+  { day:3, name:'Grjótagjá', desc:'Grotte géothermale — eau à 50°C, baignade interdite mais visite magique', time:'15:00', price:'Gratuit', url:null, coords:[-16.883,65.627] },
+
+  // J4
+  { day:4, name:'Námaskarð / Hverir', desc:'Champ géothermal — mares de boue, fumerolles, odeur de soufre', time:'09:30', price:'Gratuit · Parking gratuit', url:null, coords:[-16.819,65.641] },
+  { day:4, name:'Dimmuborgir', desc:'Formations de lave labyrinthiques — sentiers balisés 30min-1h', time:'11:00', price:'Gratuit', url:'https://www.visitmyvatn.is', coords:[-16.91,65.59] },
+  { day:4, name:'Earth Lagoon · Mývatn Nature Baths', desc:'Version locale du Blue Lagoon · Lagon + bain vapeur · Serviette location 1 200 ISK', time:'12:30', price:'À partir de 7 900 ISK (~55€)', url:'https://www.myvatnnaturebaths.is', coords:[-16.846,65.631] },
+  { day:4, name:'Goðafoss', desc:'Cascade des Dieux — anneau parfait de 30m de large', time:'14:30', price:'Gratuit · Parking gratuit', url:null, coords:[-17.5506,65.683] },
+  { day:4, name:'Akureyri', desc:'Capitale du Nord · Bónus ravitaillement · Église Akureyrarkirkja', time:'16:00', price:null, url:'https://www.visitakureyri.is', coords:[-18.0878,65.6835] },
+
+  // J5
+  { day:5, name:'Skagafjörður', desc:'Vallée des chevaux islandais — panoramas immenses', time:'10:30', price:'Gratuit', url:null, coords:[-18.95,65.75] },
+  { day:5, name:'Blönduós', desc:'Pause café — village côtier', time:'12:00', price:null, url:null, coords:[-20.291,65.66] },
+  { day:5, name:'Hraunfossar', desc:'Cascades de lave — eau filtrant à travers le champ de lave sur 900m', time:'15:00', price:'Gratuit · Parking gratuit', url:null, coords:[-20.975,64.703] },
+  { day:5, name:'Deildartunguhver', desc:'Source chaude la plus puissante d\'Europe — 180 L/sec, 97°C', time:'15:45', price:'Gratuit', url:null, coords:[-21.405,64.663] },
+  { day:5, name:'Grundarfjörður', desc:'Village face à Kirkjufell · Spot éclipse demain !', time:'19:00', price:null, url:'https://www.grundarfjordur.is', coords:[-23.258,64.922] },
+
+  // J6
+  { day:6, name:'Kirkjufell', desc:'La montagne la plus photographiée d\'Islande · Kirkjufellsfoss', time:'09:00', price:'Parking ~700-1 000 ISK · App EasyPark', url:null, coords:[-23.307,64.927] },
+  { day:6, name:'Arnarstapi', desc:'Falaises, arche de basalte Gatklettur, port naturel sculpté par la mer', time:'11:00', price:'Gratuit', url:null, coords:[-23.624,64.767] },
+  { day:6, name:'Djúpalónssandur', desc:'Plage de sable noir + 4 pierres de force des pêcheurs', time:'12:30', price:'Gratuit', url:null, coords:[-23.901,64.752] },
+  { day:6, name:'Búðakirkja', desc:'Petite église noire isolée — l\'une des photos les plus emblématiques d\'Islande', time:'14:00', price:'Gratuit', url:null, coords:[-23.381,64.82] },
+  { day:6, name:'🌑 ÉCLIPSE TOTALE', desc:'Totalité ~19:38 local · ~1min45 de nuit totale · Lunettes ISO 12312-2 obligatoires', time:'19:38', coords:[-23.258,64.922], eclipse:true, price:null, url:'https://eclipsewise.com/solar/SEprime/2001-2100/SE2026Aug12Tprime.html' },
+
+  // J7
+  { day:7, name:'Stykkishólmur', desc:'Port coloré, phare Súgandisey, vue sur la baie de Breiðafjörður', time:'09:30', price:'Gratuit', url:null, coords:[-22.729,65.075] },
+  { day:7, name:'Reykjavík', desc:'Hallgrímskirkja (tour panoramique) · Harpa · Laugavegur · Hot-dog Bæjarins Beztu', time:'13:00', price:'Tour Hallgrímskirkja : 1 500 ISK (~10€)', url:'https://visitreykjavik.is', coords:[-21.9426,64.1466] },
+  { day:7, name:'Camping KEF', desc:'Dernière nuit près de l\'aéroport · Réveil 05:00', time:'19:00', price:null, url:null, coords:[-22.564,64.005] },
+
+  // J8
+  { day:8, name:'KEF — Vol retour', desc:'Drop-off Jimny 06:00 · Vol Icelandair 07:35', time:'06:00', price:null, url:null, coords:[-22.6056,63.985] }
+];
+
+// ── CAMPINGS ──
+const campings = [
+  { day:1, name:'Höfn Camping', desc:'Hafnarbraut 52 · WC, douches chaudes, cuisine, WiFi, laverie', price:'1 800 ISK/pers (~12€) · Électricité +1 000 ISK · Enfants -13 gratuit', url:'https://www.campsite.is/hofn', coords:[-15.1970,64.2510] },
+  { day:2, name:'Camp Egilsstaðir', desc:'Kaupvangur 17 · WC, douches, cuisine, WiFi · Ouvert juin-sept', price:'~2 000 ISK/pers (~14€)', url:'https://campegilsstadir.is', coords:[-14.4010,65.2560] },
+  { day:3, name:'Hlíð Camping · Mývatn', desc:'Au bord du lac · WC, douches, laverie · Vue sur le lac volcanique', price:'2 200 ISK/pers (~15€) · Électricité +1 500 ISK · Enfants -14 gratuit', url:'https://www.visitmyvatn.is/en/accomodation/hlid-camping-and-guesthouse', coords:[-16.9770,65.6150] },
+  { day:4, name:'Hamrar Camping · Akureyri', desc:'Kjarnaskógur · Ouvert toute l\'année · WC, douches, laverie, WiFi · En forêt', price:'2 500 ISK/pers (~17€) · Électricité +1 500 ISK · Enfants -18 gratuit', url:'https://hamrar.is/home', coords:[-18.0720,65.6710] },
+  { day:5, name:'Grundarfjörður Camping', desc:'Borgarbraut 19 · Ouvert toute l\'année · -15% à partir de 3 nuits', price:'1 800 ISK/pers (~12€) · Électricité +1 300 ISK · Enfants -16 gratuit', url:'https://www.grundarfjordur.is/is/eng/tourism/grundarfjordur-camp-site', coords:[-23.2610,64.9200] },
+  { day:6, name:'Grundarfjörður Camping (2e nuit)', desc:'Même camping · Spot idéal pour l\'éclipse au coucher du soleil', price:'1 800 ISK/pers (~12€)', url:'https://www.grundarfjordur.is/is/eng/tourism/grundarfjordur-camp-site', coords:[-23.2610,64.9200] },
+  { day:7, name:'Happy Campsite · Keflavík', desc:'À 6 min de l\'aéroport KEF · WC, douches · Idéal dernière nuit', price:'1 900 ISK/pers (~13€) · Électricité +1 000 ISK · Enfants -16 gratuit', url:'https://happycampers.is', coords:[-22.5580,64.0020] }
+];
+
+// ── ROUTE SEGMENTS ──
+const RS = {
+  1: [[-22.6056,63.985],[-22.57,64.001],[-21.94,64.147],[-21.0,63.82],[-20.2,63.55],[-19.5,63.55],[-19.0,63.65],[-18.17,63.77],[-16.97,64.027],[-16.18,64.078],[-15.21,64.254]],
+  2: [[-15.21,64.254],[-14.60,64.45],[-14.26,64.652],[-13.87,64.831],[-14.01,64.93],[-14.39,65.253]],
+  3: [[-14.39,65.253],[-15.50,65.55],[-16.38,65.815],[-16.39,65.809],[-16.51,66.017],[-16.88,65.627],[-17.00,65.603]],
+  4: [[-17.00,65.603],[-16.82,65.641],[-16.91,65.59],[-16.85,65.631],[-17.55,65.683],[-18.09,65.684]],
+  5: [[-18.09,65.684],[-18.95,65.75],[-20.29,65.66],[-20.80,65.25],[-20.97,64.703],[-21.40,64.663],[-22.10,64.85],[-23.26,64.922]],
+  6: [[-23.26,64.922],[-23.31,64.927],[-23.62,64.767],[-23.90,64.752],[-23.38,64.82],[-23.26,64.922]],
+  7: [[-23.26,64.922],[-22.73,65.075],[-22.10,64.85],[-21.94,64.147],[-22.56,64.005]],
+  8: [[-22.56,64.005],[-22.61,63.985]]
+};
+
+// ── MARKER STORAGE ──
+let spotMarkers = [];
+let campingMarkers = [];
+
+// ── FILTER TOGGLE ──
+function toggleFilter(btn, type) {
+  btn.classList.toggle('active');
+  const show = btn.classList.contains('active');
+  const arr = type === 'spots' ? spotMarkers : campingMarkers;
+  arr.forEach(m => m.getElement().style.display = show ? '' : 'none');
+}
+
+// ── BUILD LEGEND ──
+const legend = document.getElementById('legend');
+legend.innerHTML = '<h3>Itinéraire</h3>';
+Object.entries(DL).forEach(([day, info]) => {
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  item.innerHTML = `<div class="legend-dot" style="background:${DC[day]}"></div><span class="legend-label">${info.name}</span><span class="legend-km">${info.km}</span>`;
+  item.addEventListener('click', () => {
+    const all = [...stops.filter(s => s.day === +day), ...campings.filter(c => c.day === +day)];
+    if (all.length > 0) {
+      const bounds = new mapboxgl.LngLatBounds();
+      all.forEach(s => bounds.extend(s.coords));
+      map.fitBounds(bounds, { padding: 60, duration: 1200 });
+    }
+  });
+  legend.appendChild(item);
+});
+
+// ── STYLE TOGGLE ──
+document.querySelectorAll('.style-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    map.setStyle('mapbox://styles/mapbox/' + btn.dataset.style);
+    map.once('style.load', addRoutes);
+  });
+});
+
+// ── POPUP BUILDER ──
+function buildPopup(s, isCamping) {
+  let h = `<div class="popup-day">Jour ${s.day} · ${DL[s.day].sub}</div>`;
+  h += `<div class="popup-name">${s.name}</div>`;
+  h += `<div class="popup-desc">${s.desc}</div>`;
+  if (s.price) {
+    const free = s.price.toLowerCase().startsWith('gratuit');
+    h += `<div class="popup-price${free ? ' free' : ''}">${free ? '✓' : '💰'} ${s.price}</div>`;
+  }
+  if (s.time && !isCamping) h += `<div class="popup-time">⏱ ${s.time}</div>`;
+  if (s.url) h += `<a class="popup-link" href="${s.url}" target="_blank" rel="noopener">Site web ↗</a>`;
+  if (s.eclipse) h += `<div class="popup-eclipse">🌑 ÉCLIPSE TOTALE ~1min45</div>`;
+  if (isCamping) h += `<div class="popup-camping">⛺ <b>Camping nuit J${s.day}</b></div>`;
+  return h;
+}
+
+// ── ADD ROUTES ──
+function addRoutes() {
+  Object.entries(RS).forEach(([day, coords]) => {
+    const sid = 'route-' + day;
+    if (map.getSource(sid)) return;
+    map.addSource(sid, { type:'geojson', data:{ type:'Feature', geometry:{ type:'LineString', coordinates:coords } } });
+    map.addLayer({ id:sid+'-glow', type:'line', source:sid, paint:{ 'line-color':DC[day], 'line-width':7, 'line-opacity':0.2, 'line-blur':5 } });
+    map.addLayer({ id:sid, type:'line', source:sid, layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':DC[day], 'line-width':3, 'line-opacity':0.9, 'line-dasharray':day==='8'?[2,4]:[1,0] } });
+  });
+}
+
+// ── MAP LOAD ──
+map.on('load', () => {
+  addRoutes();
+
+  // Spot markers
+  stops.forEach(s => {
+    const el = document.createElement('div');
+    if (s.eclipse) { el.className = 'eclipse-marker'; }
+    else { el.className = 'stop-marker'; el.style.background = DC[s.day]; }
+    const popup = new mapboxgl.Popup({ offset:12, closeButton:true, maxWidth:'300px' }).setHTML(buildPopup(s, false));
+    const m = new mapboxgl.Marker(el).setLngLat(s.coords).setPopup(popup).addTo(map);
+    spotMarkers.push(m);
+  });
+
+  // Camping markers (avoid duplicate for J6 same coords as J5)
+  const seenCoords = new Set();
+  campings.forEach(c => {
+    const key = c.coords.join(',');
+    if (seenCoords.has(key)) return;
+    seenCoords.add(key);
+    const el = document.createElement('div');
+    el.className = 'camping-marker';
+    el.innerHTML = '⛺';
+    // If same coords (Grundarfjörður), merge popup
+    const matching = campings.filter(x => x.coords.join(',') === key);
+    let html;
+    if (matching.length > 1) {
+      html = matching.map(x => buildPopup(x, true)).join('<hr style="border:none;border-top:1px solid rgba(78,205,196,0.2);margin:8px 0;">');
+    } else {
+      html = buildPopup(c, true);
+    }
+    const popup = new mapboxgl.Popup({ offset:12, closeButton:true, maxWidth:'300px' }).setHTML(html);
+    const m = new mapboxgl.Marker(el).setLngLat(c.coords).setPopup(popup).addTo(map);
+    campingMarkers.push(m);
+  });
+
+  // Fly animation
+  setTimeout(() => { map.flyTo({ center:[-19.0,65.0], zoom:5.8, pitch:25, duration:2500 }); }, 400);
+});
+
+// ── OFFLINE DETECTION ──
+window.addEventListener('offline', () => document.body.classList.add('offline'));
+window.addEventListener('online', () => document.body.classList.remove('offline'));
+if (!navigator.onLine) document.body.classList.add('offline');
+
+// ── SERVICE WORKER FOR OFFLINE ──
+if ('serviceWorker' in navigator) {
+  const swCode = `
+const CACHE = 'islande-v2';
+const PRECACHE = [
+  'https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js',
+  'https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css',
+  'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap'
+];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const url = e.request.url;
+  if (url.includes('api.mapbox.com/v4') || url.includes('api.mapbox.com/styles') || url.includes('api.mapbox.com/fonts')) {
+    e.respondWith(caches.open(CACHE).then(c => c.match(e.request).then(r => {
+      const f = fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; }).catch(() => r);
+      return r || f;
+    })));
+  } else {
+    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).catch(() => new Response('Offline', {status:503}))));
+  }
+});`;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  const swUrl = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(swUrl).catch(() => {});
+}
+</script>
+</body>
+</html>
